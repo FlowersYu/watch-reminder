@@ -88,6 +88,8 @@ def idevice_list():
         try:
             r = subprocess.run([IDEVICE_ID, flag],
                                capture_output=True, text=True, timeout=15)
+            if r.returncode != 0:
+                print(f"idevice_id {flag} rc={r.returncode}: {r.stderr.strip()[:200]}", file=sys.stderr)
             for line in r.stdout.split():
                 line = line.strip()
                 if line and line not in udids:

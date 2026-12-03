@@ -190,6 +190,11 @@ final class BatteryPoller {
         guard let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
               let first = arr.first,
               let pct = first["percent"] as? Int else {
+            log("battery poll unparseable/empty (\(data.count) bytes): \(String(data: data.prefix(120), encoding: .utf8) ?? "?")")
+            if data.count > 0 {
+                // truncated output: retry once shortly instead of declaring unreachable
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.poll() }
+            }
             if h.batteryOK {
                 h.batteryOK = false
                 log("battery: iPhone unreachable (asleep or off WiFi) — menu bar will show stale")
@@ -454,5 +459,12 @@ if mode == "--probe" {
         delegate.monitor.requestDecision()
     }
     sig.resume()
-    withExtendedLifetime(sig) { app.run() }
+    signal(SIGUSR2, SIG_IGN)
+    let sig2 = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
+    sig2.setEventHandler {
+        log("=== MANUAL BATTERY POLL (SIGUSR2) ===")
+        delegate.battery.poll()
+    }
+    sig2.resume()
+    withExtendedLifetime((sig, sig2)) { app.run() }
 }
