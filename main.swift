@@ -246,6 +246,8 @@ final class BatteryPoller {
                 log("battery: iPhone unreachable (asleep or off WiFi) — menu bar will show stale")
                 h.publish()
             }
+            // probe faster during an outage so a Wi-Fi reconnect is caught quickly
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { self.poll() }
             return
         }
         failStreak = 0
