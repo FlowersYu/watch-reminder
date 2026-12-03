@@ -55,6 +55,8 @@ cd watch-reminder
 
 `install.sh` 编译、把运行时文件放到 `~/.watch-reminder/`、装到 `/Applications`、注册登录启动项。
 **首次运行请允许蓝牙权限。** 必须经 LaunchServices（`open`）启动——launchd 直接拉起的进程建不出菜单栏项。
+另有一个看门狗 LaunchAgent：进程若被杀，60 秒内自动拉起；提醒锁存与上次电量持久化在 `state.json`，
+重启后既不会显示"—"，也不会重发你已经收到过的提醒。
 
 ## 配置
 

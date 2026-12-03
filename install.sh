@@ -47,6 +47,28 @@ EOF
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 
+echo "==> watchdog LaunchAgent (relaunch within 60s if the app dies)"
+WD="$HOME/Library/LaunchAgents/$LABEL.watchdog.plist"
+cat > "$WD" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$LABEL.watchdog</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-c</string>
+        <string>pgrep -x WatchReminder >/dev/null || /usr/bin/open -g -a $APP_DEST</string>
+    </array>
+    <key>RunAtLoad</key><true/>
+    <key>StartInterval</key><integer>60</integer>
+</dict>
+</plist>
+EOF
+launchctl bootout "gui/$(id -u)/$LABEL.watchdog" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$WD"
+
 echo ""
 echo "installed. Grant the Bluetooth prompt on first run."
 echo "config: $RUNTIME/config.json   log: $RUNTIME/daemon.log"

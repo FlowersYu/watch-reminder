@@ -48,6 +48,15 @@ func log(_ s: String) {
 
 enum WristState { case unknown, offWrist, onWrist, unavailable }
 
+func rotateLog() {
+    let attrs = try? FileManager.default.attributesOfItem(atPath: logPath)
+    if let size = attrs?[.size] as? Int, size > 1_000_000 {
+        let old = logPath + ".1"
+        try? FileManager.default.removeItem(atPath: old)
+        try? FileManager.default.moveItem(atPath: logPath, toPath: old)
+    }
+}
+
 /// Single source of truth for the UI and the reminder logic.
 final class Hub {
     static let shared = Hub()
@@ -152,6 +161,36 @@ final class BatteryPoller {
     var notifiedFull = false
     var notifiedLow = false
     let script = runtimeDir + "/watchbattery.py"
+    let statePath = runtimeDir + "/state.json"
+
+    init() { loadState() }
+
+    /// Survive restarts: keep last reading (shown as stale) and alert latches,
+    /// so a relaunch neither shows "—" nor re-fires an already-sent alert.
+    func loadState() {
+        guard let d = FileManager.default.contents(atPath: statePath),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+        let h = Hub.shared
+        if let p = o["percent"] as? Int { h.percent = p }
+        h.charging = (o["charging"] as? Bool) ?? false
+        if let t = o["lastBatteryUpdate"] as? Double { h.lastBatteryUpdate = Date(timeIntervalSince1970: t) }
+        notifiedFull = (o["notifiedFull"] as? Bool) ?? false
+        notifiedLow = (o["notifiedLow"] as? Bool) ?? false
+    }
+
+    func saveState() {
+        let h = Hub.shared
+        let o: [String: Any] = [
+            "percent": h.percent ?? -1,
+            "charging": h.charging,
+            "lastBatteryUpdate": h.lastBatteryUpdate.timeIntervalSince1970,
+            "notifiedFull": notifiedFull,
+            "notifiedLow": notifiedLow,
+        ]
+        if let d = try? JSONSerialization.data(withJSONObject: o) {
+            try? d.write(to: URL(fileURLWithPath: statePath))
+        }
+    }
 
     func poll() {
         guard !busy else { return }
@@ -232,9 +271,11 @@ final class BatteryPoller {
                 notify(title: "手表电量低 🪫", body: "Apple Watch 只剩 \(pct)%，记得充电。", sound: true)
                 sendPhonePush(title: "手表电量低", body: "Apple Watch 只剩 \(pct)%，记得充电")
             }
-        } else {
+        } else if pct >= config.lowBattery + 5 || h.charging {
+            // hysteresis: don't re-arm right at the threshold and flap
             notifiedLow = false
         }
+        saveState()
     }
 }
 
@@ -471,6 +512,7 @@ if mode == "--probe" {
     }
     app.run()
 } else {
+    rotateLog()
     let delegate = AppDelegate()
     app.delegate = delegate
     signal(SIGUSR1, SIG_IGN)

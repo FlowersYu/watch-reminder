@@ -58,7 +58,9 @@ cd watch-reminder
 `install.sh` builds the app, copies runtime files to `~/.watch-reminder/`, installs to
 `/Applications`, and registers a login LaunchAgent. **Grant the Bluetooth permission prompt on first
 run.** The app is launched via LaunchServices (`open`), not as a bare binary — a launchd-spawned
-process cannot create menu-bar items.
+process cannot create menu-bar items. A second watchdog LaunchAgent relaunches the app within 60 s
+if it ever dies; alert latches and the last battery reading persist in `state.json` so a relaunch
+neither shows "—" nor re-sends an alert you already got.
 
 ## Configuration
 
