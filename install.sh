@@ -45,6 +45,9 @@ cat > "$PLIST" <<EOF
 </plist>
 EOF
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+# stop any running instance so `open` launches the freshly built binary
+pkill -x WatchReminder 2>/dev/null || true
+sleep 1
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 
 echo "==> watchdog LaunchAgent (relaunch within 60s if the app dies)"

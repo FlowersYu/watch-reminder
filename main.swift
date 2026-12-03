@@ -160,6 +160,7 @@ final class BatteryPoller {
     var busy = false
     var notifiedFull = false
     var notifiedLow = false
+    var failStreak = 0
     let script = runtimeDir + "/watchbattery.py"
     let statePath = runtimeDir + "/state.json"
 
@@ -232,10 +233,13 @@ final class BatteryPoller {
         guard let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
               let first = arr.first,
               let pct = first["percent"] as? Int else {
-            log("battery poll unparseable/empty (\(data.count) bytes): \(String(data: data.prefix(120), encoding: .utf8) ?? "?")")
-            if data.count > 0 {
-                // truncated output: retry once shortly instead of declaring unreachable
+            failStreak += 1
+            log("battery poll empty/unparseable (\(data.count) bytes) streak=\(failStreak)")
+            if failStreak < 3 {
+                // advertisement flaps (screen off / Bonjour TTL): retry quickly
+                // before declaring the phone unreachable
                 DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.poll() }
+                return
             }
             if h.batteryOK {
                 h.batteryOK = false
@@ -244,6 +248,7 @@ final class BatteryPoller {
             }
             return
         }
+        failStreak = 0
         if !h.batteryOK {
             h.batteryOK = true
             log("battery: iPhone reachable again")
