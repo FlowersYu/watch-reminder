@@ -22,6 +22,7 @@ struct Config {
     var watchNameHint = "watch"
     var watchIdentifier = ""
     var barkURL = ""
+    var lowBattery = 40
     static func load() -> Config {
         var c = Config()
         guard let data = FileManager.default.contents(atPath: runtimeDir + "/config.json"),
@@ -29,6 +30,7 @@ struct Config {
         if let v = obj["watch_name_hint"] as? String, !v.isEmpty { c.watchNameHint = v.lowercased() }
         if let v = obj["watch_identifier"] as? String { c.watchIdentifier = v }
         if let v = obj["bark_url"] as? String { c.barkURL = v }
+        if let v = obj["low_battery"] as? Int, v > 0, v < 100 { c.lowBattery = v }
         return c
     }
 }
@@ -148,6 +150,7 @@ final class WatchMonitor: NSObject, CBCentralManagerDelegate {
 final class BatteryPoller {
     var busy = false
     var notifiedFull = false
+    var notifiedLow = false
     let script = runtimeDir + "/watchbattery.py"
 
     func poll() {
@@ -221,6 +224,16 @@ final class BatteryPoller {
             }
         } else {
             notifiedFull = false
+        }
+        if pct < config.lowBattery && !h.charging {
+            if !notifiedLow {
+                notifiedLow = true
+                log("DECISION: watch battery low (\(pct)%)")
+                notify(title: "手表电量低 🪫", body: "Apple Watch 只剩 \(pct)%，记得充电。", sound: true)
+                sendPhonePush(title: "手表电量低", body: "Apple Watch 只剩 \(pct)%，记得充电")
+            }
+        } else {
+            notifiedLow = false
         }
     }
 }
@@ -446,6 +459,14 @@ if mode == "--probe" {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
         notify(title: "手表充满电了 🔋", body: "Apple Watch 已充到 100%，可以拔了戴上。", sound: true)
         sendPhonePush(title: "手表充满电了", body: "Apple Watch 已充到 100%，可以拔了戴上")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { exit(0) }
+    }
+    app.run()
+} else if mode == "--test-low" {
+    // Self-test the low-battery alert path (Mac notification + sound + phone push).
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        notify(title: "手表电量低 🪫", body: "Apple Watch 只剩 35%，记得充电。", sound: true)
+        sendPhonePush(title: "手表电量低", body: "Apple Watch 只剩 35%，记得充电")
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { exit(0) }
     }
     app.run()

@@ -1,5 +1,6 @@
 {
   "watch_name_hint": "watch",
   "watch_identifier": "",
-  "bark_url": ""
+  "bark_url": "",
+  "low_battery": 40
 }

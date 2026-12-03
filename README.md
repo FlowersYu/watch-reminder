@@ -18,6 +18,8 @@ A tiny macOS menu-bar daemon. No Apple developer account, no WidgetKit, no pairi
   经配对 iPhone 的 `com.apple.companion_proxy` 读取，USB 或 Wi-Fi 同步均可。
 - **Full-charge alert / 充满提醒** — at 100 %: Mac notification + sound, and optionally a push to your iPhone.
   到 100% 发 Mac 通知 + 提示音，可选推送到 iPhone。
+- **Low-battery reminder / 低电提醒** — below 40 % (configurable) while not charging: notification + sound + optional phone push.
+  未充电且低于 40%（可配置）时提醒充电，同样可推送到 iPhone。
 - **Phone push (optional) / 手机推送（可选）** — via [Bark](https://github.com/Finb/bark-server). No domain or certificate needed on your side.
   走 Bark，你这边不需要域名和证书。
 
@@ -83,6 +85,7 @@ process cannot create menu-bar items.
 | `watch_name_hint` | `"watch"` | substring of the watch's advertised Bluetooth name / 表广播名的子串 |
 | `watch_identifier` | `""` | optional CoreBluetooth peripheral UUID, overrides name matching / 可选外设 UUID |
 | `bark_url` | `""` | e.g. `https://api.day.app/<your-key>`; empty disables phone push / 空则关闭手机推送 |
+| `low_battery` | `40` | percent threshold for the charge reminder / 充电提醒的电量阈值 |
 
 Renamed your watch to something without "watch"? Set `watch_name_hint` to a substring of that name.
 给表改过名？把 `watch_name_hint` 设成名字里的子串。`bark_url` 现读现用，改完不用重启。
@@ -102,6 +105,8 @@ point `bark_url` at your own server to keep everything private.
   没戴表锁屏 → 提示音 + 通知；解锁 → 补一条。
 - Watch hits 100 % while charging → notification + sound (+ phone push if configured).
   充电到 100% → 通知 + 提示音（配置了则加手机推送）。
+- Below 40 % and not charging → charge reminder, once per discharge cycle.
+  未充电且低于 40% → 提醒充电，每个放电周期只提醒一次。
 
 Self-tests / 自检：
 
