@@ -16,6 +16,7 @@ swiftc \
   -target arm64-apple-macos13.0 \
   -framework Cocoa \
   -framework CoreBluetooth \
+  -lsqlite3 \
   -o "$APP/Contents/MacOS/WatchReminder" \
   "$ROOT/main.swift"
 

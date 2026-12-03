@@ -16,6 +16,8 @@ A tiny macOS menu-bar daemon. No Apple developer account, no WidgetKit, no pairi
 - **Full-charge alert** — at 100 %: Mac notification + sound, and optionally a push to your iPhone.
 - **Low-battery reminder** — below 40 % (configurable) while not charging: notification + sound + optional phone push.
 - **Phone push (optional)** — via [Bark](https://github.com/Finb/bark-server). No domain or certificate needed on your side.
+- **Local history** — every reading is logged to `~/.watch-reminder/battery.db` (SQLite: `ts, pct, charging, wrist`),
+  ready for discharge-rate / charge-prediction analysis. Nothing leaves the machine.
 
 ## How it works
 
@@ -113,6 +115,7 @@ Logs: `~/.watch-reminder/daemon.log`.
 ## Privacy & security
 
 - No telemetry. The only outbound traffic is the optional Bark push you configure.
+- Battery history stays in a local SQLite file (`~/.watch-reminder/battery.db`).
 - `config.json` (which holds your Bark key), logs and build artifacts are git-ignored. No credentials,
   device identifiers or machine-specific paths are committed.
 - Not affiliated with Apple. "Apple Watch" is a trademark of Apple Inc.

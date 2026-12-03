@@ -16,6 +16,8 @@
 - **充满提醒** — 到 100% 发 Mac 通知 + 提示音，可选推送到 iPhone。
 - **低电提醒** — 未充电且低于 40%（可配置）时提醒充电，同样可推送到 iPhone。
 - **手机推送（可选）** — 走 [Bark](https://github.com/Finb/bark-server)，你这边不需要域名和证书。
+- **本地历史** — 每次读数都写入 `~/.watch-reminder/battery.db`（SQLite：`ts, pct, charging, wrist`），
+  供后续分析耗电速度、预测充电。数据不出本机。
 
 ## 原理
 
@@ -105,6 +107,7 @@ kill -USR2 $(pgrep -f 'MacOS/WatchReminder')                              # 手�
 ## 隐私与安全
 
 - 无遥测；唯一出站流量是你自己配置的 Bark 推送。
+- 电量历史只存在本机 SQLite（`~/.watch-reminder/battery.db`）。
 - 含 Bark key 的 `config.json`、日志、构建产物均被 gitignore；仓库不含凭据、设备标识或本机路径。
 - 与苹果无关联。"Apple Watch" 是 Apple Inc. 的商标。
 

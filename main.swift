@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import CoreBluetooth
+import SQLite3
 
 // Apple Watch advertises Apple "Nearby Info" (mfg 0x004C, type 0x10).
 // Payload byte 1 (data flags) tracks wrist state. Verified empirically on a Series 6:
@@ -156,6 +157,89 @@ final class WatchMonitor: NSObject, CBCentralManagerDelegate {
     }
 }
 
+/// Append-only history at ~/.watch-reminder/battery.db for later discharge-rate
+/// analysis. Same (pct, charging, wrist) readings are thinned to one row per
+/// 5 minutes; any change is stored immediately.
+final class BatteryStore {
+    var db: OpaquePointer?
+    var lastTs: Int64 = 0
+    var lastSig = ""
+    let dedupeSeconds: Int64 = 300
+
+    init() {
+        let path = runtimeDir + "/battery.db"
+        guard sqlite3_open(path, &db) == SQLITE_OK else {
+            log("battery.db open failed")
+            db = nil
+            return
+        }
+        exec("PRAGMA journal_mode=WAL")
+        exec("PRAGMA synchronous=NORMAL")
+        exec("""
+        CREATE TABLE IF NOT EXISTS samples (
+            ts INTEGER PRIMARY KEY,
+            pct INTEGER NOT NULL,
+            charging INTEGER NOT NULL,
+            wrist INTEGER
+        )
+        """)
+        loadLast()
+        log("battery.db ready: \(path) (\(rowCount()) samples)")
+    }
+
+    func exec(_ sql: String) {
+        guard let db else { return }
+        if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
+            log("battery.db exec failed: \(String(cString: sqlite3_errmsg(db)))")
+        }
+    }
+
+    func rowCount() -> Int {
+        guard let db else { return 0 }
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, "SELECT count(*) FROM samples", -1, &stmt, nil) == SQLITE_OK,
+              sqlite3_step(stmt) == SQLITE_ROW else { return 0 }
+        return Int(sqlite3_column_int64(stmt, 0))
+    }
+
+    func loadLast() {
+        guard let db else { return }
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db,
+            "SELECT ts, pct, charging, wrist FROM samples ORDER BY ts DESC LIMIT 1",
+            -1, &stmt, nil) == SQLITE_OK, sqlite3_step(stmt) == SQLITE_ROW else { return }
+        lastTs = sqlite3_column_int64(stmt, 0)
+        let w: Int? = sqlite3_column_type(stmt, 3) == SQLITE_NULL
+            ? nil : Int(sqlite3_column_int(stmt, 3))
+        lastSig = "\(sqlite3_column_int(stmt, 1))|\(sqlite3_column_int(stmt, 2))|\(w ?? -1)"
+    }
+
+    func record(pct: Int, charging: Bool, wrist: WristState) {
+        guard let db else { return }
+        let w: Int? = wrist == .onWrist ? 1 : (wrist == .offWrist ? 0 : nil)
+        let now = Int64(Date().timeIntervalSince1970)
+        let sig = "\(pct)|\(charging ? 1 : 0)|\(w ?? -1)"
+        if sig == lastSig && now - lastTs < dedupeSeconds { return }
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db,
+            "INSERT OR REPLACE INTO samples(ts, pct, charging, wrist) VALUES(?,?,?,?)",
+            -1, &stmt, nil) == SQLITE_OK else { return }
+        sqlite3_bind_int64(stmt, 1, now)
+        sqlite3_bind_int(stmt, 2, Int32(pct))
+        sqlite3_bind_int(stmt, 3, charging ? 1 : 0)
+        if let w { sqlite3_bind_int(stmt, 4, Int32(w)) } else { sqlite3_bind_null(stmt, 4) }
+        guard sqlite3_step(stmt) == SQLITE_DONE else {
+            log("battery.db insert failed: \(String(cString: sqlite3_errmsg(db)))")
+            return
+        }
+        lastSig = sig
+        lastTs = now
+    }
+}
+
 final class BatteryPoller {
     var busy = false
     var notifiedFull = false
@@ -163,6 +247,7 @@ final class BatteryPoller {
     var failStreak = 0
     let script = runtimeDir + "/watchbattery.py"
     let statePath = runtimeDir + "/state.json"
+    let store = BatteryStore()
 
     init() { loadState() }
 
@@ -260,6 +345,8 @@ final class BatteryPoller {
         h.lastBatteryUpdate = Date()
         log("battery \(pct)% charging=\(h.charging)")
         h.publish()
+        store.record(pct: pct, charging: h.charging,
+                     wrist: h.wristFresh ? h.wrist : .unknown)
         if pct >= 100 {
             if !notifiedFull {
                 notifiedFull = true
