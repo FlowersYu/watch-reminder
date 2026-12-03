@@ -1,0 +1,16 @@
+# local runtime state and secrets — never commit
+config.json
+push.json
+*.log
+build/
+WatchReminder.app/
+__pycache__/
+.DS_Store
+
+# scratch diagnostics used during development
+blescan
+blescan.swift
+capture
+capture.swift
+probe
+probe.swift
