@@ -125,6 +125,7 @@ Logs: `~/.watch-reminder/daemon.log`.
 | Bluetooth prompt never appears | app must be a signed `.app` bundle with the usage description; re-run `build.sh` |
 | battery unknown | iPhone not paired/trusted, or asleep; plug USB or wake the phone |
 | `idevice_id -n` empty but port 62078 open | iPhone asleep — advertisement stopped; wake it |
+| stale for minutes although phone is on Wi-Fi | usbmuxd discovery lag after a Wi-Fi flap; menu → "修复 iPhone 连接（重扫）" (asks for admin password) forces a re-browse |
 | wrist always "off" while wearing | watchOS changed the bits; run `--probe` and inspect byte 1 |
 
 ## Development

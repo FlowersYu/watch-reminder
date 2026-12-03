@@ -438,6 +438,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let refresh = NSMenuItem(title: "立即刷新状态", action: #selector(refreshNow), keyEquivalent: "r")
         refresh.target = self
         menu.addItem(refresh)
+        let repair = NSMenuItem(title: "修复 iPhone 连接（重扫）", action: #selector(repairConnection), keyEquivalent: "")
+        repair.target = self
+        menu.addItem(repair)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "退出 WatchReminder", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
@@ -482,6 +485,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Hub.shared.forcePublish()
         updateStatusTitle()
         refreshMenuContent()
+    }
+    /// After a Wi-Fi flap the iPhone re-advertises but usbmuxd's discovery list can
+    /// lag tens of seconds. Restarting usbmuxd forces an immediate re-browse.
+    /// Runs with administrator privileges so macOS prompts the user each time.
+    @objc func repairConnection() {
+        log("repair: restarting usbmuxd (user-approved)")
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", "do shell script \"launchctl kickstart -k system/com.apple.usbmuxd\" with administrator privileges"]
+        do {
+            try p.run()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                self?.battery.poll()
+            }
+        } catch {
+            log("repair failed: \(error.localizedDescription)")
+        }
     }
     @objc func quit() { NSApp.terminate(nil) }
 }

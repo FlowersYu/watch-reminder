@@ -116,6 +116,7 @@ kill -USR2 $(pgrep -f 'MacOS/WatchReminder')                              # 手�
 | 不弹蓝牙授权 | 必须是带用途声明的签名 `.app` bundle；重跑 `build.sh` |
 | 电量未知 | iPhone 未配对信任或休眠；插线或亮屏 |
 | `idevice_id -n` 空但 62078 端口开 | iPhone 休眠停广播；亮屏 |
+| 手机明明在 Wi-Fi 却持续·旧几分钟 | Wi-Fi 抖动后 usbmuxd 发现滞后；菜单→「修复 iPhone 连接（重扫）」（弹管理员授权）强制重扫 |
 | 戴着却判没戴 | watchOS 改了位定义；跑 `--probe` 看第 1 字节 |
 
 ## 开发
